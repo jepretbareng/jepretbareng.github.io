@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="id">
+<html lang="id" data-v="7">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Mono:wght@400;500&family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Caveat:wght@600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 
@@ -69,7 +69,9 @@
           <span class="mono small">nama kamu (buat di strip)</span>
           <input id="nameB" maxlength="18" placeholder="misal: Dita" autocomplete="nickname">
         </label>
-        <button class="btn btn-big" data-go="booth">Isi slot sebelahnya <span aria-hidden="true">→</span></button>
+        <label class="btn btn-big ghost full" id="packPick" hidden>Pilih foto dari dia <input type="file" accept="image/*" id="packFile" hidden></label>
+        <p class="mono small muted" id="packNote" hidden>Simpan dulu gambar foto yang dia kirim bareng link di WA, terus pilih di sini.</p>
+        <button class="btn btn-big" id="inviteGo" data-go="booth">Isi slot sebelahnya <span aria-hidden="true">→</span></button>
       </div>
     </div>
   </section>
@@ -250,7 +252,7 @@
     <div class="ticket">
       <div class="ticket-top">
         <h2 class="display">Kirim ini ke dia.</h2>
-        <p class="lede">Begitu dia buka link-nya, kamera langsung siap dan fotonya bakal nempel di sebelah fotomu.</p>
+        <p class="lede">Kirim link + gambar fotomu lewat Bagikan. Dia simpan gambarnya, buka link, terus fotonya nempel di sebelah fotomu.</p>
       </div>
       <div class="ticket-tear" aria-hidden="true"></div>
       <div class="ticket-bottom">
@@ -262,7 +264,7 @@
           <button class="btn ghost" id="nativeShare">Bagikan…</button>
         </div>
         <p class="mono small muted" id="linkNote"></p>
-        <button class="btn ghost full" id="testLink">Coba buka link-nya sendiri</button>
+        <button class="btn ghost full" id="savePack">Simpan gambar fotomu</button>
       </div>
     </div>
   </section>
@@ -309,7 +311,7 @@
 <div class="toast mono" id="toast" role="status" aria-live="polite"></div>
 <canvas id="work" hidden></canvas>
 
-<script src="themes.js"></script>
-<script src="app.js"></script>
+<script src="themes.js?v=7"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>

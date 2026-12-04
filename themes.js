@@ -696,5 +696,5 @@
     } };
   }
 
-  window.JB = { THEMES, STICKERS, FILTERS, drawSticker, rng, rr };
+  window.JB = { v: "7", THEMES, STICKERS, FILTERS, drawSticker, rng, rr };
 })();

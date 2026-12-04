@@ -1,6 +1,12 @@
 /* jepret.bareng — app logic */
 (function () {
   "use strict";
+  // File campur versi lama/baru (upload belum lengkap atau cache) → kasih tau, jangan diam-diam rusak.
+  const VER = "7";
+  if (document.documentElement.dataset.v !== VER || !window.JB || window.JB.v !== VER) {
+    document.body.insertAdjacentHTML("afterbegin", '<p style="margin:0;padding:14px 16px;background:#e8462a;color:#fff;font:600 15px/1.4 sans-serif">File web-nya belum lengkap / masih versi lama. Upload ulang SEMUA file, terus refresh.</p>');
+    return;
+  }
   const { THEMES, STICKERS, FILTERS, drawSticker, rng, rr } = window.JB;
   const $ = (s) => document.querySelector(s);
 
