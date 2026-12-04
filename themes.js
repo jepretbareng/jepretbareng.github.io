@@ -544,22 +544,117 @@
   ];
 
   /* ---------- stickers ---------- */
+  // Semua digambar sendiri pakai canvas (ringan, tanpa gambar luar). Garis gelap biar kerasa kayak stiker.
+  const OL = "#1c1a17";
+  const dot = (c, x, y, r, col) => { c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); };
+  function shape(c, col, path) { c.fillStyle = col; c.beginPath(); path(); c.fill(); c.stroke(); }
+  function face(c, s, dx, y, blush) {
+    dot(c, -dx * s, y * s, s * 0.055, OL); dot(c, dx * s, y * s, s * 0.055, OL);
+    if (blush) { dot(c, -(dx + 0.1) * s, (y + 0.12) * s, s * 0.07, "#ff8fa8b0"); dot(c, (dx + 0.1) * s, (y + 0.12) * s, s * 0.07, "#ff8fa8b0"); }
+  }
+  const ART = {
+    kucing(c, s, col) {
+      shape(c, col, () => { c.moveTo(-.44 * s, -.05 * s); c.lineTo(-.4 * s, -.6 * s); c.lineTo(-.08 * s, -.36 * s); c.lineTo(.08 * s, -.36 * s); c.lineTo(.4 * s, -.6 * s); c.lineTo(.44 * s, -.05 * s); c.ellipse(0, 0, .46 * s, .4 * s, 0, 0, Math.PI); c.closePath(); });
+      face(c, s, .17, -.02, true);
+      shape(c, "#ff8fa8", () => { c.moveTo(-.05 * s, .1 * s); c.lineTo(.05 * s, .1 * s); c.lineTo(0, .16 * s); c.closePath(); });
+      c.beginPath(); [[-1, .12], [-1, .2], [1, .12], [1, .2]].forEach(([d, y]) => { c.moveTo(d * .2 * s, y * s); c.lineTo(d * .52 * s, (y - .03) * s); }); c.stroke();
+    },
+    beruang(c, s) {
+      shape(c, "#b07a4f", () => c.arc(-.34 * s, -.32 * s, .16 * s, 0, 7)); shape(c, "#b07a4f", () => c.arc(.34 * s, -.32 * s, .16 * s, 0, 7));
+      shape(c, "#b07a4f", () => c.arc(0, 0, .45 * s, 0, 7));
+      shape(c, "#ecd2b0", () => c.ellipse(0, .15 * s, .2 * s, .14 * s, 0, 0, 7));
+      face(c, s, .17, -.06, true); dot(c, 0, .1 * s, s * .06, OL);
+    },
+    kelinci(c, s) {
+      [-1, 1].forEach((d) => { shape(c, "#fffaf2", () => c.ellipse(d * .17 * s, -.55 * s, .11 * s, .32 * s, d * .15, 0, 7)); dot(c, d * .17 * s, -.55 * s, .05 * s, "#ffb3c4"); });
+      shape(c, "#fffaf2", () => c.ellipse(0, 0, .42 * s, .36 * s, 0, 0, 7));
+      face(c, s, .15, -.02, true); dot(c, 0, .1 * s, s * .045, "#ff8fa8");
+    },
+    anjing(c, s) {
+      shape(c, "#f3d9a7", () => c.ellipse(0, 0, .42 * s, .4 * s, 0, 0, 7));
+      [-1, 1].forEach((d) => shape(c, "#8a5a36", () => c.ellipse(d * .42 * s, -.02 * s, .13 * s, .28 * s, d * -.3, 0, 7)));
+      face(c, s, .15, -.06, false); dot(c, 0, .1 * s, s * .08, OL);
+      shape(c, "#ff7a8a", () => c.ellipse(0, .25 * s, .07 * s, .09 * s, 0, 0, Math.PI));
+    },
+    ayam(c, s) {
+      shape(c, "#ffd84a", () => c.arc(0, 0, .42 * s, 0, 7));
+      shape(c, "#ff9a3c", () => { c.moveTo(-.1 * s, .05 * s); c.lineTo(.1 * s, .05 * s); c.lineTo(0, .18 * s); c.closePath(); });
+      face(c, s, .15, -.08, true);
+      c.beginPath(); c.moveTo(0, -.42 * s); c.quadraticCurveTo(.05 * s, -.6 * s, .15 * s, -.55 * s); c.stroke();
+    },
+    kodok(c, s) {
+      [-1, 1].forEach((d) => { shape(c, "#8fd16a", () => c.arc(d * .25 * s, -.25 * s, .17 * s, 0, 7)); dot(c, d * .25 * s, -.25 * s, .1 * s, "#fff"); dot(c, d * .25 * s, -.25 * s, .05 * s, OL); });
+      shape(c, "#8fd16a", () => c.ellipse(0, .05 * s, .5 * s, .32 * s, 0, 0, 7));
+      c.beginPath(); c.arc(0, .02 * s, .22 * s, .2, Math.PI - .2); c.stroke();
+      dot(c, -.3 * s, .12 * s, s * .07, "#ff8fa8b0"); dot(c, .3 * s, .12 * s, s * .07, "#ff8fa8b0");
+    },
+    panda(c, s) {
+      shape(c, OL, () => c.arc(-.33 * s, -.33 * s, .15 * s, 0, 7)); shape(c, OL, () => c.arc(.33 * s, -.33 * s, .15 * s, 0, 7));
+      shape(c, "#fffaf2", () => c.arc(0, 0, .45 * s, 0, 7));
+      [-1, 1].forEach((d) => { c.fillStyle = OL; c.beginPath(); c.ellipse(d * .17 * s, -.03 * s, .1 * s, .13 * s, d * .5, 0, 7); c.fill(); dot(c, d * .17 * s, -.05 * s, .035 * s, "#fff"); });
+      dot(c, 0, .12 * s, s * .055, OL);
+    },
+    kacamata(c, s) {
+      c.lineWidth = s * .08; c.beginPath(); c.moveTo(-.5 * s, -.12 * s); c.lineTo(.5 * s, -.12 * s); c.stroke();
+      [-1, 1].forEach((d) => { shape(c, OL, () => rr(c, d > 0 ? .04 * s : -.46 * s, -.15 * s, .42 * s, .26 * s, .1 * s)); c.fillStyle = "#ffffff70"; c.fillRect((d > 0 ? .1 : -.4) * s, -.1 * s, .12 * s, .05 * s); });
+    },
+    petir(c, s) {
+      shape(c, "#ffd84a", () => { [[.12, -.55], [-.28, .05], [-.02, .05], [-.14, .55], [.3, -.08], [.04, -.08], [.18, -.55]].forEach(([x, y], i) => i ? c.lineTo(x * s, y * s) : c.moveTo(x * s, y * s)); c.closePath(); });
+    },
+    api(c, s) {
+      shape(c, "#ff6a3d", () => { c.moveTo(0, -.55 * s); c.bezierCurveTo(.4 * s, -.15 * s, .45 * s, .15 * s, .3 * s, .32 * s); c.arc(0, .2 * s, .32 * s, .4, Math.PI - .4); c.bezierCurveTo(-.45 * s, .1 * s, -.25 * s, -.2 * s, 0, -.55 * s); });
+      shape(c, "#ffd84a", () => { c.moveTo(0, -.1 * s); c.bezierCurveTo(.2 * s, .1 * s, .2 * s, .38 * s, 0, .4 * s); c.bezierCurveTo(-.2 * s, .38 * s, -.2 * s, .1 * s, 0, -.1 * s); });
+    },
+    mahkota(c, s) {
+      shape(c, "#f5c542", () => { [[-.45, .25], [-.45, -.3], [-.22, -.05], [0, -.4], [.22, -.05], [.45, -.3], [.45, .25]].forEach(([x, y], i) => i ? c.lineTo(x * s, y * s) : c.moveTo(x * s, y * s)); c.closePath(); });
+      dot(c, 0, .08 * s, .07 * s, "#e8462a"); dot(c, -.25 * s, .1 * s, .05 * s, "#3d7bd9"); dot(c, .25 * s, .1 * s, .05 * s, "#3d7bd9");
+    },
+    wow(c, s, col, r) {
+      shape(c, "#fffaf2", () => { for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, k = i % 2 ? .4 : .55; c.lineTo(Math.cos(a) * k * s * 1.2, Math.sin(a) * k * s); } c.closePath(); });
+      c.fillStyle = "#e8462a"; c.font = `800 ${Math.round(s * .3)}px "Bricolage Grotesque", sans-serif`; c.textAlign = "center"; c.textBaseline = "middle";
+      c.fillText(["WOW", "OMG", "LOL", "YAY", "SLAY"][Math.floor(r() * 5)], 0, s * .02);
+    },
+    senyum(c, s) {
+      shape(c, "#ffd84a", () => c.arc(0, 0, .42 * s, 0, 7));
+      face(c, s, .14, -.1, false); c.beginPath(); c.arc(0, .02 * s, .22 * s, .3, Math.PI - .3); c.stroke();
+    },
+    pelangi(c, s) {
+      c.lineWidth = s * .1;
+      ["#e8462a", "#f5a623", "#f5d742", "#5cbf6a", "#3d7bd9"].forEach((col, i) => { c.strokeStyle = col; c.beginPath(); c.arc(0, .2 * s, (.5 - i * .09) * s, Math.PI, 0); c.stroke(); });
+      c.strokeStyle = OL; c.lineWidth = s * .06; cloud(c, -.42 * s, .22 * s, .25 * s); cloud(c, .42 * s, .22 * s, .25 * s);
+    },
+    tengkorak(c, s) {
+      shape(c, "#fffaf2", () => { c.arc(0, -.06 * s, .4 * s, Math.PI * .8, Math.PI * .2); c.lineTo(.2 * s, .42 * s); c.lineTo(-.2 * s, .42 * s); c.closePath(); });
+      dot(c, -.15 * s, -.04 * s, .1 * s, OL); dot(c, .15 * s, -.04 * s, .1 * s, OL);
+      dot(c, -.12 * s, -.07 * s, .03 * s, "#fff"); dot(c, .18 * s, -.07 * s, .03 * s, "#fff");
+    },
+    ceri(c, s, col, r) { cherry(c, 0, 0, s * .9, r() - .5); },
+    awan(c, s) { cloud(c, 0, 0, s * .5); c.stroke(); }
+  };
+  const BASIC = ["heart", "sparkle", "star", "flower"], CUTE = ["kucing", "beruang", "kelinci", "anjing", "ayam", "kodok", "panda"], COOL = ["kacamata", "petir", "api", "mahkota", "wow", "tengkorak"];
+  const NAMES = { kucing: "Kucing", beruang: "Beruang", kelinci: "Kelinci", anjing: "Anjing", ayam: "Anak Ayam", kodok: "Kodok", panda: "Panda", kacamata: "Kacamata", petir: "Petir", api: "Api", mahkota: "Mahkota", wow: "Wow!", senyum: "Senyum", pelangi: "Pelangi", tengkorak: "Tengkorak", ceri: "Ceri", awan: "Awan" };
   const STICKERS = [
     { id: "none", name: "Tanpa" },
-    { id: "heart", name: "Hati" },
-    { id: "sparkle", name: "Kilau" },
-    { id: "star", name: "Bintang" },
-    { id: "flower", name: "Bunga" },
-    { id: "mix", name: "Campur" }
+    { id: "lucu", name: "Mix Lucu" }, { id: "keren", name: "Mix Keren" }, { id: "mix", name: "Campur Semua" },
+    { id: "heart", name: "Hati" }, { id: "sparkle", name: "Kilau" }, { id: "star", name: "Bintang" }, { id: "flower", name: "Bunga" },
+    ...Object.keys(NAMES).map((id) => ({ id, name: NAMES[id] }))
   ];
+  const ALL = [...BASIC, ...Object.keys(NAMES)];
   function drawSticker(ctx, kind, x, y, s, color, r) {
-    const k = kind === "mix" ? ["heart", "sparkle", "star", "flower"][Math.floor(r() * 4)] : kind;
+    const pick = (a) => a[Math.floor(r() * a.length)];
+    const k = kind === "mix" ? pick(ALL) : kind === "lucu" ? pick([...CUTE, "heart", "ceri", "awan"]) : kind === "keren" ? pick([...COOL, "pelangi", "star"]) : kind;
     ctx.save();
     ctx.shadowColor = "rgba(0,0,0,.18)"; ctx.shadowOffsetY = 2; ctx.shadowBlur = 3;
     if (k === "heart") heart(ctx, x, y, s * 1.3, color);
     else if (k === "sparkle") sparkle(ctx, x, y, s * 0.8, color);
     else if (k === "star") star(ctx, x, y, s * 0.75, color, r() * 1.2);
     else if (k === "flower") daisy(ctx, x, y, s * 0.7, color, "#f5c542", r() * 3);
+    else if (ART[k]) {
+      const sz = s * 1.5;
+      ctx.translate(x, y); ctx.rotate((r() - 0.5) * 0.5);
+      ctx.strokeStyle = OL; ctx.lineWidth = Math.max(1.2, sz * 0.05); ctx.lineJoin = "round"; ctx.lineCap = "round";
+      ART[k](ctx, sz, color, r);
+    }
     ctx.restore();
   }
 
@@ -578,8 +673,28 @@
     { id: "blush", name: "Pink Blush", css: "sepia(.15) saturate(1.2) hue-rotate(-12deg) brightness(1.05)", sw: "#f2a7b6",
       fn(d) { for (let i = 0; i < d.length; i += 4) { d[i] = clamp(d[i] * 1.02 + 18); d[i + 1] = clamp(d[i + 1] * 0.97 + 4); d[i + 2] = clamp(d[i + 2] * 1.0 + 12); } } },
     { id: "jadul", name: "Jadul", css: "sepia(.7) contrast(1.05)", sw: "#a68a64",
-      fn(d) { for (let i = 0; i < d.length; i += 4) { const r = d[i], g = d[i + 1], b = d[i + 2]; d[i] = clamp(r * 0.39 + g * 0.77 + b * 0.19); d[i + 1] = clamp(r * 0.35 + g * 0.69 + b * 0.17); d[i + 2] = clamp(r * 0.27 + g * 0.53 + b * 0.13); } } }
+      fn(d) { for (let i = 0; i < d.length; i += 4) { const r = d[i], g = d[i + 1], b = d[i + 2]; d[i] = clamp(r * 0.39 + g * 0.77 + b * 0.19); d[i + 1] = clamp(r * 0.35 + g * 0.69 + b * 0.17); d[i + 2] = clamp(r * 0.27 + g * 0.53 + b * 0.13); } } },
+    // filter tambahan: tiap piksel dihitung ulang (r, g, b, luma)
+    px("pop", "Pop", "saturate(1.45) contrast(1.12)", "#ff5f6d", (r, g, b, l) => [l + (r - l) * 1.45, l + (g - l) * 1.45, l + (b - l) * 1.45], 1.12),
+    px("cerah", "Cerah", "brightness(1.14) contrast(.92) saturate(1.05)", "#fff1c7", (r, g, b) => [r * 0.92 + 30, g * 0.92 + 30, b * 0.92 + 28]),
+    px("senja", "Senja", "sepia(.3) saturate(1.4) hue-rotate(-10deg) contrast(1.05)", "#f28c4b", (r, g, b) => [r * 1.1 + 18, g * 0.98 + 4, b * 0.78], 1.05),
+    px("lavender", "Lavender", "saturate(.85) hue-rotate(12deg) brightness(1.05)", "#b9a6e8", (r, g, b) => [r * 0.98 + 12, g * 0.92 + 6, b * 1.05 + 22]),
+    px("matcha", "Matcha", "sepia(.2) hue-rotate(40deg) saturate(.9)", "#9cbf7a", (r, g, b, l) => [r * 0.9 + l * 0.05, g * 1.02 + 10, b * 0.85 + 6], 0.95),
+    px("polaroid", "Polaroid", "sepia(.25) contrast(.85) brightness(1.1) saturate(1.1)", "#e9d8b4", (r, g, b) => [r * 0.85 + 40, g * 0.83 + 34, b * 0.75 + 30]),
+    px("kodak", "Kodak", "sepia(.15) saturate(1.35) contrast(1.08)", "#f5c542", (r, g, b, l) => [l + (r - l) * 1.3 + 12, l + (g - l) * 1.25 + 6, l + (b - l) * 1.1 - 8], 1.08),
+    px("neon", "Neon", "saturate(1.4) hue-rotate(-20deg) contrast(1.15)", "#6b4cff", (r, g, b, l) => [r + (l > 128 ? 30 : -6), g * 0.9, b + (l > 128 ? 10 : 34)], 1.15),
+    px("duo", "Duotone", "grayscale(1) sepia(1) hue-rotate(290deg) saturate(2.2)", "#e85a9a", (r, g, b, l) => { const t = l / 255; return [30 + t * 225, 30 + t * 120, 90 + t * 100]; }),
+    px("noir", "Noir", "grayscale(1) contrast(1.5) brightness(.95)", "#2b2b2b", (r, g, b, l) => [l, l, l], 1.5),
+    px("biru", "Biru Film", "hue-rotate(-15deg) saturate(1.1) brightness(1.02)", "#4a90c8", (r, g, b) => [r * 0.85, g * 0.98 + 6, b * 1.1 + 20])
   ];
+  function px(id, name, css, sw, f, contrast = 1) {
+    return { id, name, css, sw, fn(d) {
+      for (let i = 0; i < d.length; i += 4) {
+        const r = d[i], g = d[i + 1], b = d[i + 2], o = f(r, g, b, 0.3 * r + 0.59 * g + 0.11 * b);
+        d[i] = clamp((o[0] - 128) * contrast + 128); d[i + 1] = clamp((o[1] - 128) * contrast + 128); d[i + 2] = clamp((o[2] - 128) * contrast + 128);
+      }
+    } };
+  }
 
   window.JB = { THEMES, STICKERS, FILTERS, drawSticker, rng, rr };
 })();

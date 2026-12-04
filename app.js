@@ -104,7 +104,7 @@
     cells.forEach((c) => {
       const arr = c.owner === "A" ? opts.photosA : opts.photosB;
       const img = arr && arr[c.k];
-      if (img) drawPhoto(ctx, t.photo ? t.photo(img) : img, c, t);
+      if (img) drawPhoto(ctx, t.photo ? t.photo(fx(img)) : fx(img), c, t);
       else placeholder(ctx, c, t, c.owner === "A" ? (opts.labelA || "kamu") : (opts.labelB || "slot buat dia"));
     });
     if (t.over) t.over(ctx, cells, rng(S.seed + 3));
@@ -274,7 +274,8 @@
     items.forEach((it) => {
       const b = document.createElement("button");
       b.className = "chip"; b.setAttribute("role", "radio"); b.dataset.id = it.id;
-      if (swatch) { const s = document.createElement("span"); s.className = "sw"; s.style.background = it.sw; b.append(s); }
+      if (swatch === "stk") { if (it.id !== "none") { const c = mk(44, 44); drawSticker(c.getContext("2d"), it.id, 22, 22, 15, "#ff8fb6", rng(7)); c.className = "stk"; b.append(c); } }
+      else if (swatch) { const s = document.createElement("span"); s.className = "sw"; s.style.background = it.sw; b.append(s); }
       b.append(document.createTextNode(it.name));
       b.addEventListener("click", () => {
         setVal(it.id, getVal() === it.id);
@@ -389,6 +390,14 @@
     x.strokeStyle = "#e8462a"; x.lineWidth = 3; x.strokeRect(c.x * k, c.y * k, c.w * k, c.h * k);
   }
 
+  // filter dipasang pas render (bukan pas jepret), jadi bisa diganti setelah foto. Hasilnya di-cache per foto.
+  const fxCache = new WeakMap();
+  function fx(img) {
+    const f = filter(); if (!f.fn) return img;
+    let m = fxCache.get(img); if (!m) fxCache.set(img, m = {});
+    if (!m[f.id]) { const c = mk(img.width, img.height); c.getContext("2d").drawImage(img, 0, 0); m[f.id] = applyFilter(c); }
+    return m[f.id];
+  }
   function applyFilter(canvas) {
     const f = filter();
     if (!f.fn) return canvas;
@@ -411,7 +420,7 @@
   function cropToCanvas(src, sw, sh, mirror) {
     const c = document.createElement("canvas"); c.width = CAP_W; c.height = CAP_H;
     drawCrop(c.getContext("2d"), src, sw, sh, mirror, CAP_W, CAP_H);
-    return applyFilter(c);
+    return c;
   }
 
   /* ---------- latar belakang virtual ---------- */
@@ -770,7 +779,7 @@
   function captureFrame() {
     if (bgReady) {
       const c = mk(CAP_W, CAP_H); c.getContext("2d").drawImage(bgOut, 0, 0);
-      return applyFilter(c);
+      return c;
     }
     return cropToCanvas(video, video.videoWidth, video.videoHeight, S.mirrored);
   }
@@ -883,7 +892,7 @@
     try {
       const imgs = await encodeSet(S.photosA, 42000);
       const head = b64urlFromText(JSON.stringify({
-        v: 2, t: S.theme, n: S.total, p: S.split, a: S.nameA, c: S.caption, d: S.date, k: S.ticket, s: S.sticker, e: S.seed
+        v: 2, t: S.theme, n: S.total, p: S.split, a: S.nameA, c: S.caption, d: S.date, k: S.ticket, s: S.sticker, e: S.seed, f: S.filter
       }));
       const url = baseUrl() + "#ajak/" + head + "/" + imgs.join(".");
       $("#shareLink").value = url;
@@ -950,7 +959,7 @@
       S.theme = meta.t; S.mode = "duo";
       if (meta.v === 2) { S.total = [2, 4, 6, 9].includes(meta.n) ? meta.n : 6; S.split = meta.p | 0 || Math.ceil(S.total / 2); }
       else { const n = Math.max(2, Math.min(4, meta.n | 0)); S.total = n * 2; S.split = n; } S.nameA = meta.a || ""; S.caption = meta.c || "";
-      S.date = meta.d || S.date; S.ticket = meta.k || S.ticket; S.sticker = meta.s || "none"; S.seed = meta.e || S.seed;
+      S.date = meta.d || S.date; S.ticket = meta.k || S.ticket; S.sticker = meta.s || "none"; S.filter = meta.f || "asli"; S.seed = meta.e || S.seed;
       S.photosA = await decodeSet(m[3]);
       S.role = "B";
       if (m[1] === "hasil") {
@@ -1021,7 +1030,7 @@
   $("#sendBack").addEventListener("click", async () => {
     const a = await encodeSet(S.photosA, 30000), b = await encodeSet(S.photosB, 30000);
     const head = b64urlFromText(JSON.stringify({
-      v: 2, t: S.theme, n: S.total, p: S.split, a: S.nameA, b: S.nameB, c: S.caption, d: S.date, k: S.ticket, s: S.sticker, e: S.seed
+      v: 2, t: S.theme, n: S.total, p: S.split, a: S.nameA, b: S.nameB, c: S.caption, d: S.date, k: S.ticket, s: S.sticker, e: S.seed, f: S.filter
     }));
     const url = baseUrl() + "#hasil/" + head + "/" + a.join(".") + "/" + b.join(".");
     if (navigator.share) {
@@ -1088,14 +1097,18 @@
       document.querySelectorAll("#caption, .cap-sync").forEach((o) => { if (o !== el) o.value = el.value; });
       if (current === "review") renderReview(); else if (current === "result") renderResult();
     }));
-    buildChips($("#filterChips"), FILTERS, () => S.filter, (id) => { S.filter = id; bgOut.style.filter = filter().css; }, true);
+    const filterSet = (id) => {
+      S.filter = id; bgOut.style.filter = filter().css;
+      document.querySelectorAll("#filterChips .chip, #filterChips2 .chip, #filterChips3 .chip").forEach((c) => c.setAttribute("aria-checked", c.dataset.id === id));
+      if (current === "review") renderReview(); else if (current === "result") renderResult(); else if (current === "booth") updateThumbs();
+    };
     const stickerSet = (id, again) => {
       if (again && id !== "none") S.seed = Math.floor(Math.random() * 1e6);
       S.sticker = id;
       if (current === "review") renderReview(); else renderResult();
     };
-    buildChips($("#stickerChips"), STICKERS, () => S.sticker, stickerSet);
-    buildChips($("#stickerChips2"), STICKERS, () => S.sticker, stickerSet);
+    buildChips($("#stickerChips"), STICKERS, () => S.sticker, stickerSet, "stk");
+    buildChips($("#stickerChips2"), STICKERS, () => S.sticker, stickerSet, "stk");
 
     try {
       await Promise.all([
@@ -1105,6 +1118,7 @@
     } catch (e) { /* pakai font cadangan */ }
 
     const routed = await readHash();
+    ["#filterChips", "#filterChips2", "#filterChips3"].forEach((q) => buildChips($(q), FILTERS, () => S.filter, filterSet, true));   // setelah link kebaca
     if (!routed) {
       history.replaceState({ screen: "home" }, "", location.href);
       drawDemo();
