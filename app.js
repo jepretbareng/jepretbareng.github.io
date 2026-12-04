@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   // File campur versi lama/baru (upload belum lengkap atau cache) → kasih tau, jangan diam-diam rusak.
-  const VER = "7";
+  const VER = "10";
   if (document.documentElement.dataset.v !== VER || !window.JB || window.JB.v !== VER) {
     document.body.insertAdjacentHTML("afterbegin", '<p style="margin:0;padding:14px 16px;background:#e8462a;color:#fff;font:600 15px/1.4 sans-serif">File web-nya belum lengkap / masih versi lama. Upload ulang SEMUA file, terus refresh.</p>');
     return;
@@ -104,7 +104,8 @@
     const ctx = canvas.getContext("2d");
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     ctx.imageSmoothingQuality = "high";
-    t.bg(ctx, W, H, rng(S.seed % 97 + 11));
+    if (opts.bgC) ctx.drawImage(opts.bgC, 0, 0, W, H); else t.bg(ctx, W, H, rng(S.seed % 97 + 11));
+    if (opts.bgOnly) return canvas;
 
     const cells = L.cells;
     cells.forEach((c) => {
@@ -814,6 +815,7 @@
   async function countdown(sec) {
     const el = $("#countdown");
     for (let s = sec; s > 0; s--) {
+      if (s === Math.min(3, sec)) clipStart();   // rekam 3 detik terakhir sampai jepret
       el.textContent = s; el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop");
       click(s === 1 ? 990 : 660);
       await wait(900);
@@ -832,7 +834,9 @@
       if (!stream) break;
       const f = $("#flash"); f.classList.remove("go"); void f.offsetWidth; f.classList.add("go");
       click(220, 0.12, "square", 0.04);
-      myPhotos()[slots[k]] = captureFrame();
+      const ph = captureFrame(), fr = clipStop();
+      if (fr) clips.set(ph, fr);
+      myPhotos()[slots[k]] = ph;
       updateThumbs();
       await wait(450);
     }
@@ -840,6 +844,64 @@
     $("#shutter").classList.remove("busy");
     if (myPhotos().filter(Boolean).length >= myCount()) finishBooth();
   }
+
+  /* ---------- video: rekaman pas hitung mundur ---------- */
+  const CLIP_FPS = 10, clips = new WeakMap();   // foto → frame-frame rekamannya
+  let rec = null;
+  function clipStart() {
+    clipStop();
+    const sz = S.lite ? 160 : 240;
+    rec = { f: [], t: setInterval(() => {
+      if (!bgReady || rec.f.length >= 45) return;
+      const c = mk(sz, sz); c.getContext("2d").drawImage(bgOut, 0, 0, sz, sz); rec.f.push(c);
+    }, 1000 / CLIP_FPS) };
+  }
+  function clipStop() { if (!rec) return null; clearInterval(rec.t); const f = rec.f; rec = null; return f.length > 3 ? f : null; }
+  const hasClips = () => [...S.photosA, ...S.photosB].some((p) => p && clips.has(p));
+  const syncVidBtns = () => document.querySelectorAll(".vid-btn").forEach((b) => (b.hidden = !hasClips()));
+  // frame ke-i dari rekaman foto p (habis rekaman: fotonya sendiri)
+  const frameAt = (p, i) => { const f = p && clips.get(p); return f && i < f.length ? f[i] : p; };
+
+  async function recordCanvas(c, n, draw, name) {
+    const mime = ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm"].find((m) => window.MediaRecorder && MediaRecorder.isTypeSupported(m));
+    if (!mime || !c.captureStream) return toast("Browser ini belum bisa bikin video. Coba Chrome terbaru");
+    const r = new MediaRecorder(c.captureStream(CLIP_FPS), { mimeType: mime, videoBitsPerSecond: 3e6 }), chunks = [];
+    r.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    const stopped = new Promise((res) => (r.onstop = res));
+    draw(0); r.start();
+    for (let i = 1; i < n; i++) { await wait(1000 / CLIP_FPS); draw(i); }
+    await wait(300); r.stop(); await stopped;
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(chunks, { type: mime.split(";")[0] }));
+    a.download = `${name}.${mime.includes("mp4") ? "mp4" : "webm"}`; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 8000);
+    toast("Video tersimpan. Cek folder download / galeri");
+  }
+  async function makeVideo(kind) {
+    const A = S.photosA, B = S.photosB || [], all = [...A, ...B].filter(Boolean);
+    const L = Math.max(...all.map((p) => (clips.get(p) || []).length));
+    if (kind === "strip") {   // strip yang fotonya gerak: rekaman diputar 2x, terus diam di hasil akhir
+      const c = document.createElement("canvas"), sc = Math.min(1, 720 / layout().W);   // lebar video ±720px
+      const bg = renderStrip(document.createElement("canvas"), { photosA: [], photosB: [], scale: sc, bgOnly: true });
+      return recordCanvas(c, L * 2 + 15, (i) => {
+        const j = i < L * 2 ? i % L : 1e9;
+        renderStrip(c, { photosA: A.map((p) => frameAt(p, j)), photosB: B.map((p) => frameAt(p, j)), scale: sc, bgC: bg });
+      }, `jepret-bareng-${S.ticket}-strip`);
+    }
+    // rekaman aja: tiap foto diputar berurutan, ditutup kilatan + fotonya
+    const seq = all.filter((p) => clips.has(p)), c = mk(480, 480), x = c.getContext("2d"), per = L + 6;
+    return recordCanvas(c, seq.length * per, (i) => {
+      const p = seq[Math.floor(i / per)], j = i % per;
+      x.drawImage(fx(frameAt(p, j < L ? j : 1e9)), 0, 0, 480, 480);
+      if (j === L || j === L + 1) { x.fillStyle = j === L ? "#fff" : "#ffffff80"; x.fillRect(0, 0, 480, 480); }
+    }, `jepret-bareng-${S.ticket}-rekaman`);
+  }
+  document.querySelectorAll(".vid-btn").forEach((b) => b.addEventListener("click", async () => {
+    if (b.disabled) return;
+    const txt = b.textContent; b.disabled = true; b.textContent = "Lagi bikin video…";
+    try { await makeVideo(b.dataset.kind); } catch (e) { console.error(e); toast("Gagal bikin video, coba lagi"); }
+    b.disabled = false; b.textContent = txt;
+  }));
 
   function finishBooth() {
     S.retake = -1;
@@ -872,7 +934,7 @@
   });
 
   function loadImage(src) {
-    return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+    return new Promise((res, rej) => { const i = new Image(); if (/^https?:/.test(src)) i.crossOrigin = "anonymous"; i.onload = () => res(i); i.onerror = rej; i.src = src; });
   }
 
   /* ---------- review (orang pertama) ---------- */
@@ -880,7 +942,7 @@
     document.querySelectorAll("#stickerChips .chip, #stickerChips2 .chip").forEach((c) => c.setAttribute("aria-checked", c.dataset.id === S.sticker));
   }
   function renderReview() {
-    syncStickerChips(); syncRails();
+    syncStickerChips(); syncRails(); syncVidBtns();
     if (document.activeElement !== $("#caption2")) $("#caption2").value = S.caption;
     const solo = S.mode === "solo";
     $("#primaryAction").innerHTML = solo ? "Download PNG" : 'Bikin link buat dia <span aria-hidden="true">→</span>';
@@ -905,14 +967,16 @@
     }
     const btn = $("#primaryAction"); btn.disabled = true;
     try {
-      // Link cuma bawa pengaturan (pendek, aman di WA). Fotonya dikirim sebagai 1 gambar gabungan.
+      // Link cuma bawa pengaturan (pendek, aman di WA). Foto diupload ke Supabase; kalau gagal, dikirim sebagai gambar.
+      S.pack = await packPhotos(S.photosA);
+      const u = await sbUpload(S.pack);
       const head = b64urlFromText(JSON.stringify({
-        v: 2, g: 1, t: S.theme, n: S.total, p: S.split, a: S.nameA, c: S.caption, d: S.date, k: S.ticket, s: S.sticker, e: S.seed, f: S.filter
+        v: 2, g: 1, u, t: S.theme, n: S.total, p: S.split, a: S.nameA, c: S.caption, d: S.date, k: S.ticket, s: S.sticker, e: S.seed, f: S.filter
       }));
       const url = baseUrl() + "#ajak/" + head + "/";
-      $("#shareLink").value = url;
-      S.pack = await packPhotos(S.photosA);
-      $("#linkNote").textContent = "Kirim link + gambar fotomu ke dia. Tombol Bagikan ngirim dua-duanya sekaligus.";
+      $("#shareLink").value = url; S.packInLink = !!u;
+      $("#savePack").hidden = !!u;
+      $("#linkNote").textContent = u ? "Fotomu udah ikut di link. Tinggal kirim link-nya ke dia." : "Kirim link + gambar fotomu ke dia. Tombol Bagikan ngirim dua-duanya sekaligus.";
       show("link");
     } catch (err) {
       console.error(err); toast("Gagal bikin link, coba lagi ya");
@@ -921,6 +985,18 @@
   });
 
   // Foto A digabung jadi satu gambar kotak-kotak (PACK px per foto), dipotong lagi di HP dia.
+  // Supabase (gratis): isi 2 nilai ini dari Project Settings → API. Kosong = pakai kirim gambar manual.
+  const SB_URL = "https://mdykxyegnbvjndpidvoc.supabase.co", SB_KEY = "sb_publishable_FqK3xp-PAWJW8WAc0Ksqbg_dSY8YAyh";
+  const sbHead = () => (SB_KEY.startsWith("eyJ") ? { apikey: SB_KEY, Authorization: "Bearer " + SB_KEY } : { apikey: SB_KEY });
+  async function sbUpload(file) {
+    if (!SB_URL || !SB_KEY) return "";
+    try {
+      const id = Array.from(crypto.getRandomValues(new Uint8Array(10)), (b) => "abcdefghijkmnpqrstuvwxyz23456789"[b % 32]).join("");
+      const r = await fetch(`${SB_URL}/storage/v1/object/strips/${id}.jpg`, { method: "POST", headers: { ...sbHead(), "content-type": "image/jpeg" }, body: file });
+      if (!r.ok) throw new Error(r.status + " " + (await r.text()));
+      return id;
+    } catch (e) { console.warn("upload gagal", e); return ""; }
+  }
   const PACK = 360;
   const packCols = (n) => Math.ceil(Math.sqrt(n));
   async function packPhotos(photos) {
@@ -997,6 +1073,10 @@
       else { const n = Math.max(2, Math.min(4, meta.n | 0)); S.total = n * 2; S.split = n; } S.nameA = meta.a || ""; S.caption = meta.c || "";
       S.date = meta.d || S.date; S.ticket = meta.k || S.ticket; S.sticker = meta.s || "none"; S.filter = meta.f || "asli"; S.seed = meta.e || S.seed;
       S.photosA = await decodeSet(m[3]); S.needPack = !!meta.g;
+      if (meta.u && SB_URL) {   // foto pengirim ada di Supabase → langsung tampil
+        try { S.photosA = unpackPhotos(await loadImage(`${SB_URL}/storage/v1/object/public/strips/${meta.u}.jpg`), S.split) || []; }
+        catch (e) { toast("Foto dia nggak kebuka. Minta dia kirim gambarnya lewat WA ya"); }
+      }
       S.role = "B";
       if (m[1] === "hasil") {
         S.nameB = meta.b || ""; S.photosB = await decodeSet(m[4] || ""); S.viewOnly = true;
@@ -1024,8 +1104,10 @@
     catch (e) { $("#shareLink").select(); document.execCommand("copy"); toast("Link disalin"); }
   });
   $("#nativeShare").addEventListener("click", async () => {
-    const url = $("#shareLink").value, text = `${S.nameA || "Aku"} udah foto, giliran kamu 📸 Simpan gambarnya, terus buka: ${url}`;
-    if (navigator.canShare && navigator.canShare({ files: [S.pack] })) {
+    const url = $("#shareLink").value, text = `${S.nameA || "Aku"} udah foto, giliran kamu 📸 ` + (S.packInLink ? url : `Simpan gambarnya, terus buka: ${url}`);
+    if (S.packInLink) {
+      if (navigator.share) { try { await navigator.share({ text }); } catch (e) { /* dibatalin */ } } else $("#copyLink").click();
+    } else if (navigator.canShare && navigator.canShare({ files: [S.pack] })) {
       try { await navigator.share({ files: [S.pack], text }); } catch (e) { /* dibatalin */ }
     } else { $("#savePack").click(); $("#copyLink").click(); toast("Gambar didownload & link disalin. Kirim dua-duanya ke dia"); }
   });
@@ -1038,14 +1120,20 @@
   function renderInvite() {
     $("#inviteName").textContent = S.nameA || "Seseorang";
     $("#inviteCount").textContent = S.total - S.split;
-    renderStrip($("#inviteStrip"), { photosA: S.photosA, labelB: "slot kamu", scale: 0.7 });
-    const need = S.needPack && !S.photosA.length;
-    $("#packPick").hidden = $("#packNote").hidden = !need; $("#inviteGo").disabled = need;
+    const need = S.needPack && !S.photosA.length, who = S.nameA || "dia";
+    renderStrip($("#inviteStrip"), { photosA: S.photosA, labelA: need ? `ketuk: masukin foto ${who}` : who, labelB: "slot kamu", scale: 0.7 });
+    $("#packPick").hidden = $("#packNote").hidden = !need;
+    $("#packPickTxt").textContent = `1. Masukin foto dari ${who}`;
+    $("#packNote").textContent = `Simpan dulu gambar yang ${who} kirim di WA, terus pilih di sini.`;
+    $("#inviteGo").classList.toggle("ghost", need);
+    $("#inviteGoTxt").textContent = need ? "2. Isi slot sebelahnya" : "Isi slot sebelahnya";
+    $("#inviteStrip").style.cursor = need ? "pointer" : "";
   }
+  $("#inviteStrip").addEventListener("click", () => { if (S.needPack && !S.photosA.length) $("#packFile").click(); });
   $("#packFile").addEventListener("change", async (e) => {
     const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-    const lbl = $("#packPick").firstChild, old = lbl.textContent, u = URL.createObjectURL(f);
-    lbl.textContent = "Lagi baca fotonya… ";
+    const lbl = $("#packPickTxt"), old = lbl.textContent, u = URL.createObjectURL(f);
+    lbl.textContent = "Lagi baca fotonya…";
     try {
       const out = unpackPhotos(await loadImage(u), S.split);
       if (!out) toast("Itu bukan gambar dari dia. Pilih gambar foto yang dikirim bareng link-nya");
@@ -1056,7 +1144,7 @@
 
   /* ---------- result ---------- */
   function renderResult() {
-    syncStickerChips();
+    syncStickerChips(); syncVidBtns();
     if (document.activeElement !== $("#caption3")) $("#caption3").value = S.caption;
     $("#caption3").closest(".field").hidden = S.viewOnly;
     renderStrip($("#resultStrip"), { photosA: S.photosA, photosB: S.photosB, scale: 1 });

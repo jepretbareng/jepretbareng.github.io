@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="id" data-v="7">
+<html lang="id" data-v="10">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Mono:wght@400;500&family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Caveat:wght@600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 
@@ -65,13 +65,13 @@
       <div class="invite-copy">
         <h2 class="display"><span id="inviteName">Seseorang</span> udah jepret.<br><em>Giliran kamu.</em></h2>
         <p class="lede">Ada <b id="inviteCount">3</b> slot kosong di sebelah fotonya. Frame-nya udah dipilihin, kamu tinggal pose.</p>
+        <label class="btn btn-big full" id="packPick" hidden><span id="packPickTxt">1. Masukin foto dari dia</span><input type="file" accept="image/*" id="packFile" hidden></label>
+        <p class="mono small muted" id="packNote" hidden>Simpan dulu gambar foto yang dia kirim bareng link di WA, terus pilih di sini.</p>
         <label class="field">
           <span class="mono small">nama kamu (buat di strip)</span>
           <input id="nameB" maxlength="18" placeholder="misal: Dita" autocomplete="nickname">
         </label>
-        <label class="btn btn-big ghost full" id="packPick" hidden>Pilih foto dari dia <input type="file" accept="image/*" id="packFile" hidden></label>
-        <p class="mono small muted" id="packNote" hidden>Simpan dulu gambar foto yang dia kirim bareng link di WA, terus pilih di sini.</p>
-        <button class="btn btn-big" id="inviteGo" data-go="booth">Isi slot sebelahnya <span aria-hidden="true">→</span></button>
+        <button class="btn btn-big" id="inviteGo" data-go="booth"><span id="inviteGoTxt">Isi slot sebelahnya</span> <span aria-hidden="true">→</span></button>
       </div>
     </div>
   </section>
@@ -242,6 +242,10 @@
             <button class="btn ghost" id="retakeAll">Ulang semua</button>
             <button class="btn ghost" id="downloadSolo">Simpan versi sendiri</button>
           </div>
+          <div class="row">
+            <button class="btn ghost vid-btn" data-kind="strip" hidden>Video strip</button>
+            <button class="btn ghost vid-btn" data-kind="klip" hidden>Video rekaman</button>
+          </div>
         </div>
       </div>
     </div>
@@ -297,6 +301,10 @@
         <div class="stack">
           <button class="btn btn-big full" id="downloadFinal">Download PNG</button>
           <button class="btn full" id="shareFinal">Bagikan foto</button>
+          <div class="row">
+            <button class="btn ghost vid-btn" data-kind="strip" hidden>Video strip</button>
+            <button class="btn ghost vid-btn" data-kind="klip" hidden>Video rekaman</button>
+          </div>
           <button class="btn ghost full" id="sendBack"><span>Kirim balik hasilnya ke <span id="sendBackName">dia</span></span></button>
           <p class="mono small muted" id="sendBackNote"></p>
           <button class="btn ghost full" id="redoB">Jepret ulang bagianku</button>
@@ -311,7 +319,7 @@
 <div class="toast mono" id="toast" role="status" aria-live="polite"></div>
 <canvas id="work" hidden></canvas>
 
-<script src="themes.js?v=7"></script>
-<script src="app.js?v=7"></script>
+<script src="themes.js?v=10"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>
