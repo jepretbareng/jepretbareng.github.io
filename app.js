@@ -672,11 +672,11 @@
     const t0 = performance.now();
     detectFace(video.videoWidth, video.videoHeight);
     updateView(video.videoWidth, video.videoHeight);
-    const useBg = S.bg !== "none" && segmenter;
+    const useBg = S.bg !== "none" && segmenter && segFails < 30;
     const ox = bgOut.getContext("2d");
+    if (!bgReady) { bgReady = true; bgOut.hidden = false; }   // juga pas pakai latar (dulu cuma tanpa latar → layar hitam)
     if (!useBg) {
       drawFramed(ox, video, video.videoWidth, video.videoHeight, S.mirrored, CAP_W, CAP_H, true);
-      if (!bgReady) { bgReady = true; bgOut.hidden = false; }
       if (frameN % 2 === 0) paintLive();
       measure(t0, now); lastRaf = now;
       return;
@@ -689,10 +689,13 @@
       sx.fillStyle = "#000"; sx.fillRect(0, 0, SEG, SEG);
       sx.drawImage(frameC, 0, 0, SEG, SEG);
       let ts = performance.now(); if (ts <= lastTs) ts = lastTs + 1; lastTs = ts;
-      let res;
-      try { res = segmenter.segmentForVideo(smallC, ts); } catch (e) { console.warn(e); return; }
-      const m = res.confidenceMasks && res.confidenceMasks[0];
-      if (!m) { if (res.close) res.close(); return; }
+      let res, m;
+      try { res = segmenter.segmentForVideo(smallC, ts); m = res.confidenceMasks && res.confidenceMasks[0]; } catch (e) { console.warn(e); }
+      if (!m) {   // gagal: pakai masker lama kalau ada, kalau belum ada tampilkan kamera polos
+        if (res && res.close) res.close(); segFail();
+        if (!maskReady) { ox.drawImage(frameC, 0, 0); return; }
+      } else {
+      segFails = 0;
       const conf = m.getAsFloat32Array(), px = maskImg.data;
       if (conf.length * 4 === px.length) {
         for (let i = 0, j = 3; i < conf.length; i++, j += 4) {
@@ -703,6 +706,7 @@
         maskReady = true;
       }
       if (res.close) res.close();
+      }
     }
 
     if (S.bg === "blur") {
@@ -723,6 +727,11 @@
     measure(t0, now); lastRaf = now;
   }
 
+  // Pemisah latar gagal terus (kadang di HP Android) → kamera tetap tampil polos, jangan hitam.
+  let segFails = 0;
+  function segFail() {
+    if (++segFails === 30) { toast("Latar belakang nggak jalan di HP ini, kamera dipakai polos dulu"); S.bg = "none"; syncBgRail(); segFails = 0; }
+  }
   function startBgLoop() {
     if (!rafId) frameLoop();
     if (S.bg === "none") { $("#bgStatus").textContent = ""; return; }
@@ -890,7 +899,7 @@
     }
     const btn = $("#primaryAction"); btn.disabled = true;
     try {
-      const imgs = await encodeSet(S.photosA, 42000);
+      const imgs = await encodeSet(S.photosA, 16000);
       const head = b64urlFromText(JSON.stringify({
         v: 2, t: S.theme, n: S.total, p: S.split, a: S.nameA, c: S.caption, d: S.date, k: S.ticket, s: S.sticker, e: S.seed, f: S.filter
       }));
@@ -933,27 +942,32 @@
     const sizes = [[LINK_W, LINK_H], [210, 280], [180, 240]];
     for (const [w, h] of sizes) {
       for (let q = 0.66; q >= 0.3; q -= 0.08) {
-        const out = photos.map((p) => encodeOne(p, w, h, q));
+        const out = photos.map((p) => p ? encodeOne(p, w, h, q) : "x");
         if (out.join(".").length <= budget) return out;
       }
     }
-    return photos.map((p) => encodeOne(p, 150, 200, 0.3));
+    return photos.map((p) => p ? encodeOne(p, 150, 200, 0.3) : "x");
   }
   async function decodeSet(str) {
+    // Foto yang rusak (link kepotong) dilewati satu-satu, jangan bikin semuanya gagal.
     const parts = str.split(".").filter(Boolean);
-    return Promise.all(parts.map(async (p) => {
+    const out = await Promise.all(parts.map(async (p) => {
+      if (p === "x") return null;   // slot kosong, bukan rusak
       const type = p[0] === "w" ? "image/webp" : "image/jpeg";
       const img = await loadImage(`data:${type};base64,${urlToB64(p.slice(1))}`);
       const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
       c.getContext("2d").drawImage(img, 0, 0);
       return c;
-    }));
+    }).map((pr) => pr.catch(() => null)));
+    decodeSet.broken += out.filter((c, i) => !c && parts[i] !== "x").length;
+    return out;
   }
 
   async function readHash() {
     const h = location.hash;
     const m = h.match(/^#(ajak|hasil)\/([^/]+)\/([^/]*)(?:\/([^/]*))?$/);
     if (!m) return false;
+    decodeSet.broken = 0;
     try {
       const meta = JSON.parse(textFromB64url(m[2]));
       S.theme = meta.t; S.mode = "duo";
@@ -971,9 +985,11 @@
         show("invite", false);
       }
       $("#ticketNo").textContent = S.ticket;
+      if (decodeSet.broken) toast(`Link-nya kepotong, ${decodeSet.broken} foto nggak kebaca. Minta dia kirim ulang pakai tombol Bagikan ya`);
       return true;
     } catch (err) {
       console.error(err);
+      S.role = "A"; S.photosA = []; S.photosB = []; S.total = 6; S.split = 3;
       toast("Link-nya kepotong atau rusak. Minta dikirim ulang ya");
       return false;
     }
@@ -1028,7 +1044,7 @@
     } else { download(c, file.name); toast("Browser ini belum bisa share langsung, jadi fotonya didownload"); }
   }
   $("#sendBack").addEventListener("click", async () => {
-    const a = await encodeSet(S.photosA, 30000), b = await encodeSet(S.photosB, 30000);
+    const a = await encodeSet(S.photosA, 12000), b = await encodeSet(S.photosB, 12000);
     const head = b64urlFromText(JSON.stringify({
       v: 2, t: S.theme, n: S.total, p: S.split, a: S.nameA, b: S.nameB, c: S.caption, d: S.date, k: S.ticket, s: S.sticker, e: S.seed, f: S.filter
     }));
