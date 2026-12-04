@@ -899,19 +899,35 @@
     }
     const btn = $("#primaryAction"); btn.disabled = true;
     try {
-      const imgs = await encodeSet(S.photosA, 16000);
+      // Link cuma bawa pengaturan (pendek, aman di WA). Fotonya dikirim sebagai 1 gambar gabungan.
       const head = b64urlFromText(JSON.stringify({
-        v: 2, t: S.theme, n: S.total, p: S.split, a: S.nameA, c: S.caption, d: S.date, k: S.ticket, s: S.sticker, e: S.seed, f: S.filter
+        v: 2, g: 1, t: S.theme, n: S.total, p: S.split, a: S.nameA, c: S.caption, d: S.date, k: S.ticket, s: S.sticker, e: S.seed, f: S.filter
       }));
-      const url = baseUrl() + "#ajak/" + head + "/" + imgs.join(".");
+      const url = baseUrl() + "#ajak/" + head + "/";
       $("#shareLink").value = url;
-      $("#linkNote").textContent = `Panjang link ${(url.length / 1000).toFixed(1)} ribu karakter. Wajar, karena fotomu ikut dibawa di dalam link.`;
+      S.pack = await packPhotos(S.photosA);
+      $("#linkNote").textContent = "Kirim link + gambar fotomu ke dia. Tombol Bagikan ngirim dua-duanya sekaligus.";
       show("link");
     } catch (err) {
       console.error(err); toast("Gagal bikin link, coba lagi ya");
     }
     btn.disabled = false;
   });
+
+  // Foto A digabung jadi satu gambar kotak-kotak (PACK px per foto), dipotong lagi di HP dia.
+  const PACK = 360;
+  const packCols = (n) => Math.ceil(Math.sqrt(n));
+  async function packPhotos(photos) {
+    const n = photos.length, cols = packCols(n), c = mk(cols * PACK, Math.ceil(n / cols) * PACK), x = c.getContext("2d");
+    photos.forEach((p, i) => p && x.drawImage(p, (i % cols) * PACK, Math.floor(i / cols) * PACK, PACK, PACK));
+    const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.88));
+    return new File([blob], `jepret-bareng-${S.ticket}-foto.jpg`, { type: "image/jpeg" });
+  }
+  function unpackPhotos(img, n) {
+    const cols = packCols(n), s = img.naturalWidth / cols;
+    if (Math.abs(img.naturalHeight - Math.ceil(n / cols) * s) > 4) return null;   // bukan gambar dari jepret.bareng
+    return Array.from({ length: n }, (_, i) => { const c = mk(PACK, PACK); c.getContext("2d").drawImage(img, (i % cols) * s, Math.floor(i / cols) * s, s, s, 0, 0, PACK, PACK); return c; });
+  }
 
   /* ---------- link encoding ---------- */
   function baseUrl() { return location.origin + location.pathname; }
@@ -974,7 +990,7 @@
       if (meta.v === 2) { S.total = [2, 4, 6, 9].includes(meta.n) ? meta.n : 6; S.split = meta.p | 0 || Math.ceil(S.total / 2); }
       else { const n = Math.max(2, Math.min(4, meta.n | 0)); S.total = n * 2; S.split = n; } S.nameA = meta.a || ""; S.caption = meta.c || "";
       S.date = meta.d || S.date; S.ticket = meta.k || S.ticket; S.sticker = meta.s || "none"; S.filter = meta.f || "asli"; S.seed = meta.e || S.seed;
-      S.photosA = await decodeSet(m[3]);
+      S.photosA = await decodeSet(m[3]); S.needPack = !!meta.g;
       S.role = "B";
       if (m[1] === "hasil") {
         S.nameB = meta.b || ""; S.photosB = await decodeSet(m[4] || ""); S.viewOnly = true;
@@ -1002,19 +1018,35 @@
     catch (e) { $("#shareLink").select(); document.execCommand("copy"); toast("Link disalin"); }
   });
   $("#nativeShare").addEventListener("click", async () => {
-    const url = $("#shareLink").value;
-    if (navigator.share) {
-      try { await navigator.share({ title: "jepret.bareng", text: `${S.nameA || "Aku"} udah foto, sekarang giliran kamu 📸`, url }); } catch (e) { /* dibatalin */ }
-    } else { $("#copyLink").click(); }
+    const url = $("#shareLink").value, text = `${S.nameA || "Aku"} udah foto, giliran kamu 📸 Simpan gambarnya, terus buka: ${url}`;
+    if (navigator.canShare && navigator.canShare({ files: [S.pack] })) {
+      try { await navigator.share({ files: [S.pack], text }); } catch (e) { /* dibatalin */ }
+    } else { $("#savePack").click(); $("#copyLink").click(); toast("Gambar didownload & link disalin. Kirim dua-duanya ke dia"); }
   });
-  $("#testLink").addEventListener("click", () => { window.open($("#shareLink").value, "_blank"); });
+  $("#savePack").addEventListener("click", () => {
+    const a = document.createElement("a"); a.href = URL.createObjectURL(S.pack); a.download = S.pack.name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  });
 
   /* ---------- invite (orang kedua) ---------- */
   function renderInvite() {
     $("#inviteName").textContent = S.nameA || "Seseorang";
     $("#inviteCount").textContent = S.total - S.split;
     renderStrip($("#inviteStrip"), { photosA: S.photosA, labelB: "slot kamu", scale: 0.7 });
+    const need = S.needPack && !S.photosA.length;
+    $("#packPick").hidden = $("#packNote").hidden = !need; $("#inviteGo").disabled = need;
   }
+  $("#packFile").addEventListener("change", async (e) => {
+    const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+    const lbl = $("#packPick").firstChild, old = lbl.textContent, u = URL.createObjectURL(f);
+    lbl.textContent = "Lagi baca fotonya… ";
+    try {
+      const out = unpackPhotos(await loadImage(u), S.split);
+      if (!out) toast("Itu bukan gambar dari dia. Pilih gambar foto yang dikirim bareng link-nya");
+      else { S.photosA = out; renderInvite(); toast("Foto dia udah nempel. Giliran kamu!"); }
+    } catch (err) { toast("Gambarnya nggak kebaca, coba lagi"); }
+    lbl.textContent = old; URL.revokeObjectURL(u);
+  });
 
   /* ---------- result ---------- */
   function renderResult() {
@@ -1027,7 +1059,7 @@
     $("#resultTitle").textContent = v ? `Strip ${S.nameA || "kalian"} & ${S.nameB || "dia"}.` : "Strip kalian udah jadi.";
     $("#sendBack").hidden = v; $("#redoB").hidden = v; $("#sendBackNote").hidden = v;
     $("#sendBackName").textContent = S.nameA || "dia";
-    $("#sendBackNote").textContent = "Link hasil berisi kedua foto, jadi dia juga bisa download strip yang sama.";
+    $("#sendBackNote").textContent = "Strip jadinya langsung dikirim sebagai gambar, tinggal pilih WA.";
   }
   $("#downloadFinal").addEventListener("click", () => {
     const c = renderStrip(document.createElement("canvas"), { photosA: S.photosA, photosB: S.photosB, scale: 1.5 });
@@ -1044,16 +1076,7 @@
     } else { download(c, file.name); toast("Browser ini belum bisa share langsung, jadi fotonya didownload"); }
   }
   $("#sendBack").addEventListener("click", async () => {
-    const a = await encodeSet(S.photosA, 12000), b = await encodeSet(S.photosB, 12000);
-    const head = b64urlFromText(JSON.stringify({
-      v: 2, t: S.theme, n: S.total, p: S.split, a: S.nameA, b: S.nameB, c: S.caption, d: S.date, k: S.ticket, s: S.sticker, e: S.seed, f: S.filter
-    }));
-    const url = baseUrl() + "#hasil/" + head + "/" + a.join(".") + "/" + b.join(".");
-    if (navigator.share) {
-      try { await navigator.share({ title: "jepret.bareng", text: "Strip kita udah jadi!", url }); return; } catch (e) { if (e.name === "AbortError") return; }
-    }
-    try { await navigator.clipboard.writeText(url); toast("Link hasil disalin. Kirim balik ke dia"); }
-    catch (e) { prompt("Salin link ini:", url); }
+    shareCanvas(renderStrip(document.createElement("canvas"), { photosA: S.photosA, photosB: S.photosB, scale: 1.5 }));
   });
   $("#redoB").addEventListener("click", () => { S.photosB = []; show("booth"); });
   $("#resultStrip").addEventListener("click", (e) => {
