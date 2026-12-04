@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>jepret.bareng — photobooth berdua, beda tempat</title>
+<meta name="description" content="Photobooth online berdua. Kamu foto duluan, kirim link, temanmu lanjut foto di sebelahmu. Gratis, tanpa daftar, fotonya nggak disimpan di server.">
+<meta name="theme-color" content="#f2ebdd">
+<meta property="og:title" content="jepret.bareng — photobooth berdua">
+<meta property="og:description" content="Foto duluan, kirim link, dia lanjut di sebelahmu.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='8' y='2' width='16' height='28' rx='2' fill='%231c1a17'/%3E%3Crect x='11' y='5' width='10' height='7' fill='%23f2ebdd'/%3E%3Crect x='11' y='14' width='10' height='7' fill='%23e8462a'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Mono:wght@400;500&family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Caveat:wght@600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="wordmark" href="./" data-go="home" aria-label="jepret.bareng, ke beranda">
+    <span class="wm-strip" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span>jepret<span class="dot">.</span>bareng</span>
+  </a>
+  <span class="topbar-note mono">no. <span id="ticketNo">0001</span> · gratis</span>
+</header>
+
+<main id="app">
+
+  <!-- HOME -->
+  <section class="screen" id="screen-home" data-screen="home">
+    <div class="home-grid">
+      <div class="home-copy">
+        <h1 class="display">Foto bareng,<br><em>walau nggak</em><br>satu ruangan.</h1>
+        <p class="lede">Kamu jepret duluan, kirim link ke dia, dia lanjut jepret di sebelah fotomu. Jadinya satu strip berdua, siap disimpan atau dipamerin.</p>
+
+        <div class="cta-row">
+          <button class="btn btn-big" data-go="setup" data-mode="duo">Foto berdua <span aria-hidden="true">→</span></button>
+          <button class="btn btn-big ghost-big" data-go="setup" data-mode="solo">Foto sendiri</button>
+          <span class="mono small muted cta-note">nggak perlu daftar</span>
+        </div>
+
+        <ol class="receipt">
+          <li><span class="mono">01</span><div><b>Pilih frame</b> dan jumlah foto, lalu pose di depan kamera.</div></li>
+          <li><span class="mono">02</span><div><b>Kirim link</b> ke teman, pacar, atau bestie di kota sebelah.</div></li>
+          <li><span class="mono">03</span><div><b>Dia jepret</b> di sebelahmu. Strip berdua langsung jadi.</div></li>
+        </ol>
+        <p class="mono small muted privacy">✳ Foto nggak diupload ke server mana pun. Semuanya ada di dalam link itu sendiri.</p>
+      </div>
+
+      <div class="home-visual" aria-hidden="true">
+        <div class="slot">
+          <div class="slot-mouth"><i class="slot-led"></i><span class="slot-label mono">siap jepret</span></div>
+          <div class="slot-flash"></div>
+          <div class="pile" id="demoPile"></div>
+          <canvas id="demoStrip" class="demo-strip printing"></canvas>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- INVITE (person 2 lands here) -->
+  <section class="screen" id="screen-invite" data-screen="invite" hidden>
+    <div class="invite">
+      <canvas id="inviteStrip" class="invite-strip"></canvas>
+      <div class="invite-copy">
+        <h2 class="display"><span id="inviteName">Seseorang</span> udah jepret.<br><em>Giliran kamu.</em></h2>
+        <p class="lede">Ada <b id="inviteCount">3</b> slot kosong di sebelah fotonya. Frame-nya udah dipilihin, kamu tinggal pose.</p>
+        <label class="field">
+          <span class="mono small">nama kamu (buat di strip)</span>
+          <input id="nameB" maxlength="18" placeholder="misal: Dita" autocomplete="nickname">
+        </label>
+        <button class="btn btn-big" data-go="booth">Isi slot sebelahnya <span aria-hidden="true">→</span></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- SETUP (person 1) -->
+  <section class="screen" id="screen-setup" data-screen="setup" hidden>
+    <div class="setup">
+      <div class="setup-preview">
+        <canvas id="setupStrip" class="setup-strip"></canvas>
+      </div>
+      <div class="setup-panel">
+        <h2 class="display sm" id="setupTitle">Atur strip kalian</h2>
+
+        <div class="group">
+          <div class="group-head"><span class="mono small">mau foto gimana?</span></div>
+          <div class="mode-pick" id="modeSeg" role="radiogroup" aria-label="Mode foto">
+            <button role="radio" data-val="duo" aria-checked="true"><b>Berdua</b><span>kamu foto duluan, terus kirim link ke dia</span></button>
+            <button role="radio" data-val="solo"><b>Sendiri</b><span>langsung jadi, tinggal download</span></button>
+          </div>
+        </div>
+
+        <div class="group">
+          <div class="group-head"><span class="mono small">frame</span><span class="mono small muted" id="themeName"></span></div>
+          <div class="theme-rail" id="themeRail" role="radiogroup" aria-label="Pilih frame"></div>
+        </div>
+
+        <div class="group two">
+          <div>
+            <div class="group-head"><span class="mono small">jumlah foto</span></div>
+            <div class="seg" id="countSeg" role="radiogroup" aria-label="Jumlah foto total">
+              <button role="radio" data-val="2">2</button>
+              <button role="radio" data-val="4">4</button>
+              <button role="radio" data-val="6" aria-checked="true">6</button>
+              <button role="radio" data-val="9">9</button>
+            </div>
+          </div>
+          <div>
+            <div class="group-head"><span class="mono small">hitung mundur</span></div>
+            <div class="seg" id="timerSeg" role="radiogroup" aria-label="Hitung mundur">
+              <button role="radio" data-val="3" aria-checked="true">3s</button>
+              <button role="radio" data-val="5">5s</button>
+              <button role="radio" data-val="10">10s</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="group" id="splitGroup">
+          <div class="group-head"><span class="mono small">bagian kamu</span><span class="mono small muted" id="splitNote"></span></div>
+          <div class="seg" id="splitSeg" role="radiogroup" aria-label="Berapa foto buat kamu"></div>
+        </div>
+
+        <label class="field">
+          <span class="mono small">nama kamu</span>
+          <input id="nameA" maxlength="18" placeholder="misal: Raka" autocomplete="nickname">
+        </label>
+        <label class="field">
+          <span class="mono small">tulisan di bawah strip <span class="muted">(opsional)</span></span>
+          <input id="caption" maxlength="40" placeholder="misal: LDR tapi tetep gaya">
+        </label>
+
+        <button class="btn btn-big full" data-go="booth">Buka kamera <span aria-hidden="true">→</span></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- BOOTH -->
+  <section class="screen booth-screen" id="screen-booth" data-screen="booth" hidden>
+    <div class="booth">
+      <div class="viewport" id="viewport">
+        <video id="video" playsinline muted autoplay></video>
+        <canvas id="bgCanvas" class="bg-canvas" hidden></canvas>
+        <div class="vf-corners" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <div class="shot-counter mono" id="shotCounter">1 / 3</div>
+        <div class="countdown" id="countdown" aria-live="assertive"></div>
+        <div class="flash" id="flash"></div>
+        <div class="cam-error" id="camError" hidden>
+          <p><b>Kamera belum kebuka.</b></p>
+          <p class="small" id="camErrorMsg">Izinkan akses kamera di browser, lalu coba lagi.</p>
+          <div class="cam-error-actions">
+            <button class="btn btn-small" id="retryCam">Coba lagi</button>
+            <label class="btn btn-small ghost">Pakai foto dari galeri<input type="file" accept="image/*" id="fileFallback" multiple hidden></label>
+          </div>
+        </div>
+      </div>
+
+      <aside class="booth-side">
+        <canvas id="liveStrip" class="live-strip" aria-label="Strip kamu, foto yang lagi diambil tampil langsung"></canvas>
+
+        <div class="group">
+          <div class="group-head"><span class="mono small">latar belakang <b class="tag-new">biar kayak di bilik booth</b></span><span class="mono small muted" id="bgStatus"></span></div>
+          <div class="theme-rail bg-rail" id="bgRail" role="radiogroup" aria-label="Pilih latar belakang"></div>
+          <input type="file" accept="image/*" id="bgFile" hidden>
+        </div>
+
+        <div class="group">
+          <div class="group-head"><span class="mono small">filter</span></div>
+          <div class="chips" id="filterChips" role="radiogroup" aria-label="Filter"></div>
+        </div>
+
+        <div class="booth-controls">
+          <button class="icon-btn" id="flipCam" title="Ganti kamera" aria-label="Ganti kamera depan/belakang">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><path d="M9 13a3 3 0 0 1 5.2-2"/><path d="M15 13a3 3 0 0 1-5.2 2"/><path d="M14.5 9.5v1.7h-1.7M9.5 16.5v-1.7h1.7"/></svg>
+          </button>
+          <button class="shutter" id="shutter" aria-label="Mulai jepret">
+            <span class="shutter-label mono">JEPRET</span>
+          </button>
+          <button class="icon-btn" id="mirrorBtn" title="Cermin" aria-label="Balik cermin" aria-pressed="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18" stroke-dasharray="2 2.5"/><path d="M9 7 4 17h5z"/><path d="M15 7l5 10h-5z"/></svg>
+          </button>
+        </div>
+        <div class="zoom-wrap">
+        <div class="toggle-row">
+        <button class="track-btn mono small" id="trackBtn" aria-pressed="true" title="Kamera otomatis ngikutin muka">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="12" cy="11" r="3.2"/><path d="M7.5 18c1-2.2 2.6-3.2 4.5-3.2s3.5 1 4.5 3.2"/></svg>
+          ikutin muka
+        </button>
+        <button class="track-btn mono small" id="liteBtn" aria-pressed="false" title="Mode hemat: lebih ringan buat HP yang suka ngelag">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="16" height="10" rx="2"/><path d="M21 11v2"/><path d="M11 9l-2 3h4l-2 3"/></svg>
+          hemat
+        </button>
+        </div>
+        <label class="zoom-row">
+          <button class="zoom-step mono" data-d="-15" aria-label="Lebih jauh">−</button>
+          <span class="mono small">jauh</span>
+          <input type="range" id="zoom" min="0" max="100" value="20" aria-label="Jarak kamera, geser ke kiri biar kelihatan lebih luas">
+          <span class="mono small">dekat</span>
+          <button class="zoom-step mono" data-d="15" aria-label="Lebih dekat">+</button>
+        </label>
+        </div>
+        <p class="mono small muted center" id="boothHint">Tekan tombol merah tiap mau foto. Ada hitung mundur dulu sebelum jepret.</p>
+      </aside>
+    </div>
+  </section>
+
+  <!-- REVIEW -->
+  <section class="screen" id="screen-review" data-screen="review" hidden>
+    <div class="review">
+      <div class="review-preview">
+        <canvas id="reviewStrip" class="review-strip"></canvas>
+        <p class="mono small muted center">ketuk foto di strip buat jepret ulang yang itu aja</p>
+      </div>
+      <div class="review-panel">
+        <h2 class="display sm" id="reviewTitle">Udah cakep?</h2>
+
+        <label class="field">
+          <span class="mono small">tulisan di bawah strip <span class="muted">(opsional)</span></span>
+          <input id="caption2" class="cap-sync" maxlength="40" placeholder="kosongin aja kalau nggak mau">
+        </label>
+
+        <div class="group" id="reviewThemeGroup">
+          <div class="group-head"><span class="mono small">ganti frame</span></div>
+          <div class="theme-rail compact" id="themeRail2"></div>
+        </div>
+
+        <div class="group">
+          <div class="group-head"><span class="mono small">stiker</span></div>
+          <div class="chips" id="stickerChips"></div>
+        </div>
+
+        <div class="stack">
+          <button class="btn btn-big full" id="primaryAction">Bikin link buat dia <span aria-hidden="true">→</span></button>
+          <div class="row">
+            <button class="btn ghost" id="retakeAll">Ulang semua</button>
+            <button class="btn ghost" id="downloadSolo">Simpan versi sendiri</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- LINK READY -->
+  <section class="screen" id="screen-link" data-screen="link" hidden>
+    <div class="ticket">
+      <div class="ticket-top">
+        <h2 class="display">Kirim ini ke dia.</h2>
+        <p class="lede">Begitu dia buka link-nya, kamera langsung siap dan fotonya bakal nempel di sebelah fotomu.</p>
+      </div>
+      <div class="ticket-tear" aria-hidden="true"></div>
+      <div class="ticket-bottom">
+        <div class="linkbox">
+          <input id="shareLink" readonly aria-label="Link undangan">
+        </div>
+        <div class="row">
+          <button class="btn" id="copyLink">Salin link</button>
+          <button class="btn ghost" id="nativeShare">Bagikan…</button>
+        </div>
+        <p class="mono small muted" id="linkNote"></p>
+        <button class="btn ghost full" id="testLink">Coba buka link-nya sendiri</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- RESULT -->
+  <section class="screen" id="screen-result" data-screen="result" hidden>
+    <div class="result">
+      <div class="result-preview">
+        <div class="printer" aria-hidden="true"></div>
+        <canvas id="resultStrip" class="result-strip"></canvas>
+      </div>
+      <div class="result-panel">
+        <h2 class="display sm" id="resultTitle">Strip kalian udah jadi.</h2>
+
+        <label class="field">
+          <span class="mono small">tulisan di bawah strip <span class="muted">(opsional)</span></span>
+          <input id="caption3" class="cap-sync" maxlength="40" placeholder="kosongin aja kalau nggak mau">
+        </label>
+
+        <div class="group" id="resultStickerGroup">
+          <div class="group-head"><span class="mono small">stiker</span></div>
+          <div class="chips" id="stickerChips2"></div>
+        </div>
+
+        <div class="stack">
+          <button class="btn btn-big full" id="downloadFinal">Download PNG</button>
+          <button class="btn full" id="shareFinal">Bagikan foto</button>
+          <button class="btn ghost full" id="sendBack"><span>Kirim balik hasilnya ke <span id="sendBackName">dia</span></span></button>
+          <p class="mono small muted" id="sendBackNote"></p>
+          <button class="btn ghost full" id="redoB">Jepret ulang bagianku</button>
+          <a class="btn link full" href="./" data-go="home">Bikin strip baru</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<div class="toast mono" id="toast" role="status" aria-live="polite"></div>
+<canvas id="work" hidden></canvas>
+
+<script src="themes.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
